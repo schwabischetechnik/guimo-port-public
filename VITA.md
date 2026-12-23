@@ -1,5 +1,7 @@
 # Guimo for PS Vita
 
+[Deutsche Anleitung](VITA.de.md)
+
 PS Vita target for [guimo-port-public](https://github.com/experimentos-aleatorios/guimo-port-public),
 based on the decompilation in [guimo-decomp-public](https://github.com/experimentos-aleatorios/guimo-decomp-public).
 All credit for the decompilation and the Linux port goes to those projects; the game is
@@ -9,7 +11,8 @@ Status: tested in the Vita3K emulator, not yet on real hardware. Stages were not
 their regular end and boss fights are untested.
 
 ## Install
-1. Install `guimo.vpk` with VitaShell.
+You need a Vita that can run homebrew.
+1. Install `guimo.vpk` ([download](https://github.com/schwabischetechnik/guimo-port-public/releases)) with VitaShell.
 2. Copy `GUIMO.JBC` and `GUIMO.DNA` from your copy of the game to `ux0:data/guimo/`.
 
 ## Controls
@@ -25,8 +28,19 @@ their regular end and boss fights are untested.
 | Start | pause | - |
 | Start + Select | leave stage | - |
 
+In the stage selection, up = save and down = load. "Setup" is a small stage with switches.
+
 The default is a full-screen 960x544 view. For the original 4:3 view create
 `ux0:data/guimo/guimo.cfg` containing `--scale 1`.
+
+## Troubleshooting
+- **"Game data not found"**: `GUIMO.JBC` must be directly in `ux0:data/guimo/`, not in a subfolder.
+- **"Guimo stopped with an error"**, or anything else goes wrong: look at `ux0:data/guimo/log.txt`. It is
+  overwritten at the next start, so copy it first.
+- **Reset settings**: delete `ux0:data/guimo/GUIMO.SET`. This also deletes the saved game.
+
+When you [open an issue](https://github.com/schwabischetechnik/guimo-port-public/issues), please include your Vita model and firmware, the version of your game
+data, what you did, and `log.txt`. Do not attach game data.
 
 ## Build
 With [VitaSDK](https://vitasdk.org/) (including SDL2) and `guimo-decomp-public` cloned next to this repository:

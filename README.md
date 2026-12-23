@@ -1,3 +1,20 @@
+# Guimo for PS Vita
+
+This fork adds a **PS Vita version** of the 1997 DOS game Guimo to the Linux port described below.
+
+![Guimo on the PS Vita, Forest Village (Vita3K emulator)](screenshots/vita_forest_village.png)
+
+**[Download guimo.vpk](https://github.com/schwabischetechnik/guimo-port-public/releases)** · **[Installation, controls, building](VITA.md)** · **[Deutsche Anleitung](VITA.de.md)**
+
+- **You need your own game data** (`GUIMO.JBC`, `GUIMO.DNA`); it is not included.
+- **Not yet tested on real hardware**, only in the Vita3K emulator. If you try it on a Vita, please [report how it runs](https://github.com/schwabischetechnik/guimo-port-public/issues).
+
+Credit for the decompilation and the Linux port goes to [experimentos-aleatorios](https://github.com/experimentos-aleatorios/guimo-port-public). Guimo is (c) 1997 Jack in the Box Computing. This is an unofficial project.
+
+---
+
+The original README of the Linux port follows.
+
 # Guimo Native Linux Port
 
 Native 32-bit Linux (SDL2) port of the 1997 MS-DOS game **Guimo**, compiled directly from the [guimo-decomp-public](https://github.com/experimentos-aleatorios/guimo-decomp-public) decompilation sources.
