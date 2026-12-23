@@ -2376,6 +2376,7 @@ extern void g_9740(void *c, int a, int b, int d, int e, int f);
 extern void g_2bd74(void *c);
 extern void g_2d394(void *c);
 extern void g_49840(void *world, void *c, int x, int y, int k);
+#include "arg_order.h"
 extern int  g_9900(void *s, int k, void *t);
 extern int  g_15f30(void *t, int n, int v);
 extern int  g_109a0(void *s);

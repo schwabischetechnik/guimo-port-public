@@ -13,6 +13,9 @@
 #include <math.h>
 #include <stdio.h>
 #include <time.h>
+#ifdef __vita__
+#include "../../vita/vita_port.h"
+#endif
 
 #ifndef GL_R8
 #define GL_R8 0x8229
@@ -699,8 +702,12 @@ static int32_t         g_perf_stage_steps = 0;
 static int32_t         g_perf_stage_elap  = 0;
 static bool            g_perf_dumped      = false;
 
+/* true from the first stage step until the next menu frame (pad mapping) */
+static volatile bool g_in_stage = false;
+
 void guimo_hal_note_stage_step(int32_t steps, int32_t elapsed_ms)
 {
+    g_in_stage = true;
     g_perf_stage_steps = steps;
     g_perf_stage_elap  = elapsed_ms;
 }
@@ -7174,6 +7181,11 @@ bool guimo_hal_init(const GuimoHalConfig *cfg)
         g_init_scale = scale;
         const char *title = (cfg && cfg->title) ? cfg->title : "Guimo (Linux Port)";
         bool no_gl = hal_env_enabled("GUIMO_NO_GL");
+#ifdef __vita__
+        g_window = NULL;
+        if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_TIMER) == 0)
+            g_window = SDL_CreateWindow(title, 0, 0, 960, 544, SDL_WINDOW_SHOWN);
+#else
         if (no_gl) {
             /* Disable SDL2's OpenGL window framebuffer acceleration and force
              * the pure software SDL_Renderer so GUIMO_NO_GL=1 never loads
@@ -7197,14 +7209,18 @@ bool guimo_hal_init(const GuimoHalConfig *cfg)
                                         GUIMO_SCREEN_W * scale, GUIMO_SCREEN_H * scale,
                                         SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
         }
+#endif
         if (!g_window) {
             fprintf(stderr, "guimo_hal: SDL_CreateWindow failed: %s\n", SDL_GetError());
             SDL_Quit();
             return false;
         }
-        SDL_StartTextInput();
-
+#ifndef __vita__
+        SDL_StartTextInput();       /* would open the on-screen keyboard on the Vita */
         if (no_gl || !hal_gl_init(g_window)) {
+#else
+        {
+#endif
             if (no_gl) {
                 g_renderer = SDL_CreateRenderer(g_window, -1, SDL_RENDERER_SOFTWARE);
             } else {
@@ -7286,6 +7302,21 @@ bool guimo_hal_init(const GuimoHalConfig *cfg)
     return true;
 }
 
+#ifdef __vita__
+/* Called from the presenter loop with g_pres_mtx held. */
+static void hal_vita_key(uint8_t sc, bool down)
+{
+    uint32_t next = (g_key_tail + 1u) & 255u;
+    if (next != g_key_head) {
+        g_key_q[g_key_tail].sc = sc;
+        g_key_q[g_key_tail].down = down ? 1u : 0u;
+        g_key_tail = next;
+    }
+    if (down)
+        hal_ascii_push_unlocked(at_scancode_to_ascii(sc));
+}
+#endif
+
 typedef struct DecoupledWrap {
     int (*fn)(void *);
     void *ud;
@@ -7340,7 +7371,12 @@ int guimo_hal_run_decoupled(int (*game_fn)(void *userdata), void *userdata)
     g_decoupled = true;
 
     DecoupledWrap wrap = { game_fn, userdata, 0 };
+#ifdef __vita__
+    SDL_Thread *th = SDL_CreateThreadWithStackSize(decoupled_game_trampoline, "guimo_game",
+                                                   2u * 1024u * 1024u, &wrap);
+#else
     SDL_Thread *th = SDL_CreateThread(decoupled_game_trampoline, "guimo_game", &wrap);
+#endif
     if (!th) {
         g_decoupled = false;
         if (g_frame_cond) { SDL_DestroyCond(g_frame_cond); g_frame_cond = NULL; }
@@ -7399,6 +7435,12 @@ int guimo_hal_run_decoupled(int (*game_fn)(void *userdata), void *userdata)
                 }
             }
         }
+
+#ifdef __vita__
+        SDL_LockMutex(g_pres_mtx);
+        vita_pad_poll(g_in_stage, hal_now_us(), hal_vita_key);
+        SDL_UnlockMutex(g_pres_mtx);
+#endif
 
         if (quit_req_us != 0) {
             SDL_LockMutex(g_pres_mtx);
@@ -7918,6 +7960,7 @@ void guimo_hal_set_palette(const uint8_t pal768[768])
 /* Replaces G20 0x41d0 (G20_0001.O): Mode 13h 320x200 flip (70.086 Hz default, 60 Hz in --smooth) */
 void guimo_hal_present_320x200(const uint8_t *fb)
 {
+    g_in_stage = false;
     if (!fb)
         return;
     if (g_ov_menu_pending) {

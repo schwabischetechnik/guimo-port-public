@@ -224,6 +224,11 @@ struct guimo_sprite {
 extern "C" void *g_667c0(int);
 extern "C" void g_9ec0(void *, int, int);
 
+#ifdef GUIMO_DEVTEST
+extern "C" int dprintf(int, const char *, ...);
+extern "C" char *getenv(const char *);
+extern "C" int g_8512c;
+#endif
 extern "C" void t_49840(char *p, struct guimo_sprite *q,
                          unsigned short a, unsigned short b, void *r)
 {
@@ -244,6 +249,15 @@ extern "C" void t_49840(char *p, struct guimo_sprite *q,
     *(struct guimo_sprite **)(n + 0x14) = q;
     q->r9c = r;
     g_9ec0(q, a << 7, b << 7);
+#ifdef GUIMO_DEVTEST
+    if (!((int *)(p + 0x13f4))[*(int *)((char *)q + 0x24)])
+        dprintf(2, "UNLOADED SPRITE SET %d\n", *(int *)((char *)q + 0x24));
+    static int trace = -1;
+    if (trace < 0) trace = getenv("GUIMO_TEST_SPAWNLOG") != 0;
+    if (trace)
+        dprintf(2, "SPAWN %d %d %d %d rng=%d @%p\n", *(int *)((char *)q + 0x24), a, b, (int)r,
+                g_8512c, __builtin_return_address(0));
+#endif
     ((int *)(p + 0x159c))[*(int *)((char *)q + 0x24)]++;
     q->get_bbox(x1, y1, x2, y2);
     *(int *)(n + 4) = x1;

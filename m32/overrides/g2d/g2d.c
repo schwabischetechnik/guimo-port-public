@@ -312,6 +312,7 @@ void g2d_3b10i(G2D *s)
         memcpy(s->pal.p, p, 0x300);
 }
 
+#if defined(__i386__) /* matching experiments, never called */
 /* ---- K: rung 5 for the THREE stores only (the s19/s23 device).  Pinning p to
  * EBX and v to ECX removes the `p+1` general induction variable gcc otherwise
  * creates (measured in A/F: `lea edi,[ebp-0x2ff]` + `add edi,3`), which is what
@@ -427,13 +428,15 @@ void g2d_3b10n(G2D *s)
         memcpy(s->pal.p, p, 0x300);
 }
 
+#endif
+
 /* ---- P: register-pinned EBX pointer + the stores back in C (the struct form).
  * N pinned EBX and the pointer DID land there, but the index then went into
  * ESI (frame 0x30c).  This keeps N's pin and F's store shape. ---- */
 void g2d_3b10p(G2D *s)
 {
     unsigned char buf[0x300];
-    register unsigned char *p __asm__("ebx");
+    unsigned char *p;
     unsigned char *end;
     int i, j, v;
 

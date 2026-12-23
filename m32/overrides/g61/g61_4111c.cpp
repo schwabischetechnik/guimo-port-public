@@ -14,6 +14,7 @@ extern void *g_667c0(int);
 extern void g_9740(void *, void *, int, int, int, int);
 extern void g_3e76c(void *);
 extern void g_49840(void *, void *, unsigned short, unsigned short, int);
+#include "arg_order.h"
 extern void g_1add0(void *, int);
 extern void g_1aecc(void);
 extern void g_4108c(void *);

@@ -517,6 +517,13 @@ int t_558fc(char *p)
 
     for (i = 4; i >= 0; i--)
         cleared[i] = 0;
+#ifdef GUIMO_DEVTEST
+    {   /* scripted tests: preselect the stage */
+        extern char *getenv(const char *);
+        const char *e = getenv("GUIMO_TEST_STAGE");
+        if (e && *e >= '0' && *e <= '4') sel = *e - '0';
+    }
+#endif
 
     g_5da90(A(0x4e8c));
     g_4550(A(4), 1);
@@ -564,11 +571,12 @@ top:
         if (g_2490(A(0x624), fname, &spr_save) != 1)
             return 3;
         g_67bfc(fname, (const char *)g_558d1, (const char *)g_53437);
-        if (g_1f60(A(0x624), fname, pal_arrows, 0, -1) != 1)
-            return 3;
-        g_67bfc(fname, (const char *)g_558de, (const char *)g_53437);
-        if (g_2490(A(0x624), fname, &spr_arrows) != 1)
-            return 3;
+        /* v2.1 archives have no ARROWS.* hint screen: it is simply skipped. */
+        if (g_1f60(A(0x624), fname, pal_arrows, 0, -1) == 1) {
+            g_67bfc(fname, (const char *)g_558de, (const char *)g_53437);
+            if (g_2490(A(0x624), fname, &spr_arrows) != 1)
+                spr_arrows = 0;
+        }
 
         if (!music_on) {
             if (g_5d950(A(0x4e8c), (const char *)g_558eb) != 1)
@@ -588,17 +596,20 @@ top:
                 sel = 0;
         }
 
-        g_3a10(A(4), pal_arrows);
-        g_5dc70(A(0x4e8c), 0, 0, 0x64);
-        spr_w = *(unsigned short *)spr_arrows;
-        spr_h = *(unsigned short *)((char *)spr_arrows + 2);
-        sel_run_slide(p, &ovs, spr_arrows, "arrows", spr_w, spr_h, &x, &y, 0, 1);
+        dir = 2;
+        if (spr_arrows) {
+            g_3a10(A(4), pal_arrows);
+            g_5dc70(A(0x4e8c), 0, 0, 0x64);
+            spr_w = *(unsigned short *)spr_arrows;
+            spr_h = *(unsigned short *)((char *)spr_arrows + 2);
+            sel_run_slide(p, &ovs, spr_arrows, "arrows", spr_w, spr_h, &x, &y, 0, 1);
 
-        dir = g_51fcc(p, 1, 1);
-        if (dir != 3)
-            sel_run_slide(p, &ovs, spr_arrows, "arrows", spr_w, spr_h, &x, &y, 2, 1);
-        else
-            sel_run_slide(p, &ovs, spr_arrows, "arrows", spr_w, spr_h, &x, &y, 3, 1);
+            dir = g_51fcc(p, 1, 1);
+            if (dir != 3)
+                sel_run_slide(p, &ovs, spr_arrows, "arrows", spr_w, spr_h, &x, &y, 2, 1);
+            else
+                sel_run_slide(p, &ovs, spr_arrows, "arrows", spr_w, spr_h, &x, &y, 3, 1);
+        }
 
         g_5dc70(A(0x4e8c), 0, 0, 0x64);
         g_3a10(A(4), pal_sel[sel]);

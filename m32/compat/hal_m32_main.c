@@ -7,7 +7,9 @@
 #include "guimo_rec.h"
 
 #include <errno.h>
+#ifndef __vita__
 #include <execinfo.h>
+#endif
 #include <math.h>
 #include <setjmp.h>
 #include <signal.h>
@@ -48,6 +50,9 @@ extern int32_t  g_8512c;
 extern int32_t  g_8529c;
 extern int32_t  g_85308;
 
+#ifdef __vita__
+static void guimo_install_diag_handlers(void) {}
+#else
 static void guimo_diag_signal(int sig)
 {
     guimo_rec_flush_crash();
@@ -70,6 +75,7 @@ static void guimo_install_diag_handlers(void)
     signal(SIGABRT, guimo_diag_signal);
     signal(SIGFPE,  guimo_diag_signal);
 }
+#endif
 
 static uint32_t parse_seed_value(const char *seed_str)
 {
@@ -168,7 +174,7 @@ static bool resolve_path_before_chdir(const char *in_path, char *out_buf, size_t
 {
     if (!in_path || !*in_path || !out_buf || out_sz < 2)
         return false;
-    if (in_path[0] == '/') {
+    if (in_path[0] == '/' || strchr(in_path, ':')) {
         snprintf(out_buf, out_sz, "%s", in_path);
         return true;
     }
@@ -493,6 +499,9 @@ static void print_usage(const char *prog)
            prog ? prog : "guimo");
 }
 
+#ifdef __vita__
+#define main guimo_main     /* called from vita/vita_main.c */
+#endif
 int main(int argc, char **argv)
 {
     bool        smoke      = false;
@@ -642,7 +651,11 @@ int main(int argc, char **argv)
             } else {
                 abs_hires[0] = '\0';
                 char exe_path[1024];
+#ifdef __vita__
+                ssize_t n = 0;
+#else
                 ssize_t n = readlink("/proc/self/exe", exe_path, sizeof(exe_path) - 1);
+#endif
                 if (n > 0) {
                     exe_path[n] = '\0';
                     char *sl = strrchr(exe_path, '/');

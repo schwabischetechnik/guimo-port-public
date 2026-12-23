@@ -1,0 +1,169 @@
+# Guimo for ARM: PS Vita (default) and a headless ARM Linux test build.
+#
+#   make -f Makefile.vita -j$(nproc)                    -> build-vita/guimo.vpk
+#   make -f Makefile.vita TARGET=armlinux -j$(nproc)    -> build-armlinux/guimo (run with qemu-arm)
+#
+# Needs VITASDK and a checkout of guimo-decomp-public next to this repository
+# (or UPSTREAM_DIR=/path/to/guimo-decomp-public).
+
+SHELL        := /bin/bash
+TARGET       ?= vita
+UPSTREAM_DIR ?= ../guimo-decomp-public
+UP_SRC       := $(UPSTREAM_DIR)/src
+BUILD_DIR    := build-$(TARGET)
+DEFS         ?=
+
+ifeq ($(TARGET),vita)
+ifeq ($(VITASDK),)
+$(error VITASDK is not set)
+endif
+PREFIX     := $(VITASDK)/bin/arm-vita-eabi-
+CC         := $(PREFIX)gcc
+CXX        := $(PREFIX)g++
+AR         := $(PREFIX)ar
+NM         := $(PREFIX)nm
+SDL_CFLAGS := -I$(VITASDK)/arm-vita-eabi/include/SDL2
+ARCH_FLAGS :=
+OUT        := $(BUILD_DIR)/guimo.vpk
+else
+CC         := arm-linux-gnueabihf-gcc
+CXX        := arm-linux-gnueabihf-g++
+AR         := ar
+NM         := nm
+ARCH_FLAGS := -march=armv7-a -mfpu=neon -mfloat-abi=hard -fno-pic -fno-pie
+OUT        := $(BUILD_DIR)/guimo
+endif
+
+# The game code relies on x86 conventions: signed char, 4-byte enums, wrapping
+# arithmetic, type punning.  -marm + no sibling calls keep ld from inserting
+# ARM/Thumb veneers, which have no relocations on the Vita.
+COMMON      := $(ARCH_FLAGS) $(DEFS) -O2 -g -fsigned-char -fno-short-enums -fno-strict-aliasing -fwrapv \
+	-fno-delete-null-pointer-checks -fno-optimize-sibling-calls -MMD -MP
+UP_COMMON   := $(COMMON) -marm -fno-tree-vectorize -w -fpermissive -Im32/compat/include
+UP_CFLAGS   := $(UP_COMMON) -std=gnu17
+UP_CXXFLAGS := $(UP_COMMON) -fno-exceptions -fno-rtti -Wno-narrowing
+# SDL2 and the SDK are built with the toolchain's default (short) enums, so the
+# platform code must match them; it shares no enum-typed data with the game.
+PORT_CFLAGS := $(filter-out -fno-short-enums,$(COMMON)) -std=gnu11 -Wall -Iinclude -Im32/compat/include
+
+# Excluded upstream directories (DOS boot, libc, data/text blobs, scaffold)
+EXCL_DIRS := bss crt0 cwsd stub npxsetup libcident libwrite main tier \
+             g1 g20 g66 g69 g70 g71 g72 g73 g74 g75 gdata gtext link
+
+# Excluded duplicate slices
+EXCL_FILES := \
+	g2e/probe_inline.c \
+	g2e/variants.c \
+	to/to_1cd34.c \
+	to/to_2ba94.c \
+	to/to_2cf14.c \
+	g61/g61_420d0.c \
+	g25/g27spr4c2cc.c \
+	g64/g64_9144.c
+
+# DOS/hardware/IRQ/SB/timer TUs implemented in m32/compat/djgpp_shim.c
+COMPAT_REPLACED_TUS := \
+	g16/g16.c \
+	g29/g29_5ecbc.c \
+	g61/g61_5e698.cpp \
+	g61/g61_5e9ec.cpp \
+	g61/g61_65208.cpp \
+	g64/g64_5e368.cpp \
+	g64/g64_5f34c.c \
+	g64/g64_65148.c \
+	g64/g64_65368.cpp \
+	g64/g64_65448.c \
+	g64/g64_654a8.c \
+	g64/g64_65508.c \
+	g64/g64_65b80.c \
+	to/to_65438.c \
+	to/to_92f4.c
+
+FIND_EXCL_DIRS := $(foreach d,$(EXCL_DIRS),! -path '$(UP_SRC)/$(d)/*')
+UP_ALL_RELS := $(shell find -L $(UP_SRC) \( -name '*.c' -o -name '*.cpp' \) $(FIND_EXCL_DIRS) | sed 's|^$(UP_SRC)/||' | sort)
+OVR_RELS    := $(shell find m32/overrides \( -name '*.c' -o -name '*.cpp' \) | sed 's|^m32/overrides/||' | sort)
+
+SKIP_RELS      := $(EXCL_FILES) $(COMPAT_REPLACED_TUS)
+UP_ACTIVE_RELS := $(filter-out $(SKIP_RELS),$(UP_ALL_RELS))
+ACTIVE_RELS    := $(sort $(UP_ACTIVE_RELS) $(OVR_RELS))
+
+GAME_OBJS   := $(patsubst %,$(BUILD_DIR)/obj/game/%.o,$(ACTIVE_RELS))
+COMPAT_OBJS := $(patsubst m32/compat/%.c,$(BUILD_DIR)/obj/compat/%.o,$(sort $(wildcard m32/compat/*.c)))
+DATA_OBJS   := $(patsubst m32/data/%.c,$(BUILD_DIR)/obj/data/%.o,$(sort $(wildcard m32/data/*.c)))
+HAL_OBJS    := $(BUILD_DIR)/obj/hal/hal_sdl2.o $(BUILD_DIR)/obj/hal/hal_rec.o
+ALL_OBJS    := $(HAL_OBJS) $(COMPAT_OBJS) $(DATA_OBJS) $(GAME_OBJS)
+ifeq ($(TARGET),vita)
+ALL_OBJS    += $(BUILD_DIR)/obj/vita/vita_main.o
+endif
+SYM_LD      := $(BUILD_DIR)/sym_aliases.ld
+TRAMP_S     := $(BUILD_DIR)/libc_trampolines.S
+ELF         := $(BUILD_DIR)/guimo.elf
+
+.PHONY: all clean
+all: $(OUT)
+
+.SECONDEXPANSION:
+
+$(BUILD_DIR)/obj/game/%.c.o: $$(if $$(wildcard m32/overrides/$$*.c),m32/overrides/$$*.c,$(UP_SRC)/$$*.c)
+	@mkdir -p $(dir $@)
+	@if grep -q 'extern "C"' $<; then \
+		$(CXX) $(UP_CXXFLAGS) -x c++ -c $< -o $@; \
+	else \
+		$(CC) $(UP_CFLAGS) -c $< -o $@; \
+	fi
+
+$(BUILD_DIR)/obj/game/%.cpp.o: $$(if $$(wildcard m32/overrides/$$*.cpp),m32/overrides/$$*.cpp,$(UP_SRC)/$$*.cpp)
+	@mkdir -p $(dir $@)
+	@$(CXX) $(UP_CXXFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/obj/compat/%.o: m32/compat/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(PORT_CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/obj/data/%.o: m32/data/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(PORT_CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/obj/hal/%.o: src/hal/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(PORT_CFLAGS) $(SDL_CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/obj/vita/%.o: vita/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(PORT_CFLAGS) $(SDL_CFLAGS) -c $< -o $@
+
+$(SYM_LD) $(TRAMP_S) &: $(ALL_OBJS) build/gen_syms.py
+	python3 build/gen_syms.py --nm "$(NM)" --arch arm --upstream "$(UPSTREAM_DIR)" \
+		--out-ld $(SYM_LD) --out-tramp $(TRAMP_S) $(ALL_OBJS)
+
+ifeq ($(TARGET),vita)
+VITA_LIBS := -lSDL2 -lSceDisplay_stub -lSceCtrl_stub -lSceTouch_stub -lSceMotion_stub \
+	-lSceAudio_stub -lSceAudioIn_stub -lSceHid_stub -lSceGxm_stub -lSceIme_stub -lSceIofilemgr_stub \
+	-lSceSysmodule_stub -lSceCommonDialog_stub -lSceAppMgr_stub -lSceAppUtil_stub -lScePower_stub \
+	-lSceProcessmgr_stub -lSceKernelDmacMgr_stub -lm -lpthread
+
+$(ELF): $(ALL_OBJS) $(SYM_LD) $(TRAMP_S)
+	$(CXX) -Wl,-q -Wl,-z,nocopyreloc -Wl,-Map=$(BUILD_DIR)/guimo.map $(ALL_OBJS) $(TRAMP_S) $(SYM_LD) -o $@ $(VITA_LIBS)
+
+$(BUILD_DIR)/eboot.bin: $(ELF)
+	cp $(ELF) $(BUILD_DIR)/stripped.elf
+	$(PREFIX)strip -g $(BUILD_DIR)/stripped.elf
+	$(VITASDK)/bin/vita-elf-create $(BUILD_DIR)/stripped.elf $(BUILD_DIR)/guimo.velf
+	$(VITASDK)/bin/vita-make-fself -c $(BUILD_DIR)/guimo.velf $@
+
+$(BUILD_DIR)/param.sfo: Makefile.vita
+	$(VITASDK)/bin/vita-mksfoex -s TITLE_ID=GUIM00001 -s APP_VER=01.00 -d ATTRIBUTE2=12 "Guimo" $@
+
+ASSETS := $(shell find vita/sce_sys -type f)
+$(OUT): $(BUILD_DIR)/eboot.bin $(BUILD_DIR)/param.sfo $(ASSETS)
+	$(VITASDK)/bin/vita-pack-vpk -s $(BUILD_DIR)/param.sfo -b $(BUILD_DIR)/eboot.bin \
+		$(foreach f,$(ASSETS),-a $(f)=$(f:vita/%=%)) $@
+else
+$(OUT): $(ALL_OBJS) $(SYM_LD) $(TRAMP_S) $(SDL_STUB)
+	$(CC) $(ARCH_FLAGS) -no-pie $(ALL_OBJS) $(TRAMP_S) $(SDL_STUB) $(SYM_LD) -o $@ -lm
+endif
+
+clean:
+	rm -rf $(BUILD_DIR)
+
+-include $(ALL_OBJS:.o=.d)

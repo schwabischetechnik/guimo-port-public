@@ -8,6 +8,7 @@ extern int g_7512c[];
 extern void g_9740(void *, void *, void *, void *, void *, void *);
 extern void g_2c9f4(void *);
 extern void g_49840(void *, void *, int, int, int);
+#include "arg_order.h"
 extern int g_1d114(void *);
 extern void g_19540(void *, int, int);
 extern int g_9940(void *);

@@ -17,6 +17,7 @@ extern const int g_7512c[];
 extern void g_9740(void *, void *, int, int, int, int);
 extern void g_2c9f4(void *);
 extern void g_49840(void *, void *, unsigned int, unsigned int, int);
+#include "arg_order.h"
 extern int g_16410(void *);
 extern int g_109a0(void *);
 extern int g_150c0(void *);

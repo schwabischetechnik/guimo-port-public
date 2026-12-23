@@ -292,6 +292,16 @@ void guimo_djgpp_srand(uint32_t seed)
 
 int32_t guimo_djgpp_rand(void)
 {
+#ifdef GUIMO_DEVTEST
+    /* constant numbers: makes test runs independent of argument evaluation order */
+    static int flat = -2;
+    if (flat == -2) {
+        const char *e = getenv("GUIMO_TEST_FLATRNG");
+        flat = e ? atoi(e) : -1;
+    }
+    if (flat >= 0)
+        return flat;
+#endif
     g_djgpp_rand_next = g_djgpp_rand_next * 0x5deece66dULL + 0xbULL;
     return (int32_t)((g_djgpp_rand_next >> 16) & 0x7fffffffULL);
 }

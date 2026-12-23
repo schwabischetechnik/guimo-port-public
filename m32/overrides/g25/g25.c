@@ -395,6 +395,7 @@ extern void g_9740(void *, int, int, int, int, int);
 extern void g_2bf84(void *);
 extern void g_2c944(void *);
 extern void g_49840();
+#include "arg_order.h"
 extern void g_16780(void *, int);
 extern void g_168b0(void *, int);
 extern void g_16410(void *);
@@ -425,11 +426,11 @@ static __inline__ unsigned short shr4(unsigned short b)
     if (g_8512c <= 0x3fff) _r = g_7512c[g_8512c++] % (n); \
     else { g_8512c = 0; _r = g_7512c[0] % (n); } \
     _r; })
-#define PICKV(n) ({ register int _d __asm__("ecx") = (n); int _r; \
+#define PICKV(n) ({ int _d = (n); int _r; \
     if (g_8512c <= 0x3fff) _r = g_7512c[g_8512c++] % _d; \
     else { g_8512c = 0; _r = g_7512c[0] % _d; } \
     _r; })
-#define PICKVADDI(fld,n) ({ register int _d __asm__("ecx") = (n); \
+#define PICKVADDI(fld,n) ({ int _d = (n); \
     int _r; int _pc; \
     idx = (*(unsigned int *)(p + (fld))) >> 7; \
     _pc = g_8512c; \
@@ -445,7 +446,7 @@ static __inline__ unsigned short shr4(unsigned short b)
     if (g_8512c <= 0x3fff) _r = _b + g_7512c[g_8512c++] % (n); \
     else { g_8512c = 0; _r = _b + g_7512c[0] % (n); } \
     _r; })
-#define PICKVADD(base,n) ({ register int _d __asm__("ecx") = (n); \
+#define PICKVADD(base,n) ({ int _d = (n); \
     int _b = (base); int _r; \
     if (g_8512c <= 0x3fff) _r = _b + g_7512c[g_8512c++] % _d; \
     else { g_8512c = 0; _r = _b + g_7512c[0] % _d; } \
@@ -456,7 +457,7 @@ int t_09940(char *p)
 {
     unsigned char f;
     int st;
-    register int idx __asm__("edi");
+    int idx;
 
     *(int *)(p + 0x64) = *(int *)(p + 0xa4);
     if (*(int *)(p + 0xb4) == 3)
@@ -467,9 +468,9 @@ int t_09940(char *p)
 
     if (*(int *)(p + 0xf0) != 4) {
         {
-            register int cx __asm__("ecx");
+            int cx;
             int cy, rowoff;
-            register unsigned short tx __asm__("ax");
+            unsigned short tx;
             unsigned short ty, s;
             int stride;
             int txv, tyv;
@@ -477,7 +478,7 @@ int t_09940(char *p)
             int idx2;
             int tx3;
             unsigned short tx3a;
-            register unsigned short ty3 __asm__("dx");
+            unsigned short ty3;
             char *pb;
 
         cx = *(unsigned int *)(p + 0x40) >> 7;
@@ -534,7 +535,7 @@ int t_09940(char *p)
         if (*(int *)*(int **)((char *)*(int **)(p + 0x14) + 0x1f5e8) == 2) {
             if (*(int *)(p + 0x20) != 1 && (f & 0x20) && *(int *)(p + 0xa4) != 1) {
                 {
-                    register void *o __asm__("edi");
+                    void *o;
                     int a1, a2, a3, a4, a5;
                     unsigned char _c = (PICK(25) == 0);
                     __asm__ volatile ("" : : "r" (_c));
@@ -600,7 +601,7 @@ int t_09940(char *p)
             if (!c) break;
             {
             int a1, a2, a3, a4, a5;
-            register void *o __asm__("edi");
+            void *o;
             if ((g_49840(*(int *)(p + 0x14),
                     (o = g_667c0(0x1c0),
                      a1 = *(int *)(p + 0x14), a2 = *(int *)(p + 4),

@@ -18,3 +18,8 @@ GUIMO.TMP
 
 __pycache__/
 *.pyc
+
+# Vita / ARM builds
+build-vita/
+build-armlinux/
+*.vpk

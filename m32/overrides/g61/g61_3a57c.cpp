@@ -95,6 +95,7 @@ extern struct guimo_sprite *g_667c0(int n);
 extern void g_9740(void *c, void *a1, void *a2, void *a3, void *a4, void *a5);
 extern void g_2bd74(void *c);
 extern void g_49840(void *world, void *c, int x, int y, int k);
+#include "arg_order.h"
 extern int g_150c0(void *s);
 extern int g_9900(void *s, int k, void *t);
 extern int g_15f30(void *t, int n, int v);

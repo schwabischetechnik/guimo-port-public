@@ -88,6 +88,8 @@ DJGPP_LIBC_MAP: dict[int, str] = {
     0x6A640: "free",
 }
 
+NM = "nm"
+
 PREFIX_PRIORITY = {
     "t": 0,
     "g_t": 1,
@@ -165,7 +167,7 @@ def collect_nm_symbols(obj_files: list[pathlib.Path]) -> tuple[set[str], set[str
     for i in range(0, len(str_objs), chunk):
         part = str_objs[i : i + chunk]
         p_def = subprocess.run(
-            ["nm", "-g", "--defined-only", *part],
+            [NM, "-g", "--defined-only", *part],
             capture_output=True,
             text=True,
             check=True,
@@ -176,7 +178,7 @@ def collect_nm_symbols(obj_files: list[pathlib.Path]) -> tuple[set[str], set[str
                 defined.add(cols[2])
 
         p_und = subprocess.run(
-            ["nm", "-u", *part],
+            [NM, "-u", *part],
             capture_output=True,
             text=True,
             check=True,
@@ -199,7 +201,11 @@ def main() -> int:
     ap.add_argument("--out-ld", required=True)
     ap.add_argument("--out-tramp", default=None)
     ap.add_argument("objects", nargs="*", help="Explicit .o/.a paths")
+    ap.add_argument("--nm", default="nm", help="nm of the target toolchain")
+    ap.add_argument("--arch", choices=("i386", "arm"), default="i386", help="trampoline flavour")
     args = ap.parse_args()
+    global NM
+    NM = args.nm
 
     repo_root = pathlib.Path(__file__).resolve().parent.parent.parent
     upstream = resolve_upstream(repo_root, args.upstream)
@@ -337,9 +343,16 @@ def main() -> int:
         ]
         for sym, target_fn in sorted(trampolines.items()):
             asm_lines.append(f".globl {sym}")
+            if args.arch == "arm":
+                # Absolute literal instead of `b`: keeps the Thumb bit and gets a
+                # real relocation (linker veneers are not relocated on the Vita).
+                asm_lines += [".arm", ".balign 4", f".type {sym}, %function",
+                              f"{sym}: ldr pc, [pc, #-4]", f".word {target_fn}"]
+                continue
             asm_lines.append(f".type {sym}, @function")
             asm_lines.append(f"{sym}: jmp {target_fn}")
-        asm_lines.append('.section .note.GNU-stack,"",@progbits')
+        if args.arch != "arm":
+            asm_lines.append('.section .note.GNU-stack,"",@progbits')
         out_tramp.write_text("\n".join(asm_lines) + "\n")
 
     print(
